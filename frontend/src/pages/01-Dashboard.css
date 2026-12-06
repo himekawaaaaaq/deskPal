@@ -15,12 +15,12 @@
 .dashboard-main {
   flex: 1;
   min-width: 0;
-  padding: 27px 29px 22px;
+  padding: 18px 24px 18px;
 }
 /* ヘッダー */
 .dashboard-header {
-  min-height: 74px;
-  margin-bottom: 20px;
+  min-height: 60px;
+  margin-bottom: 12px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -29,7 +29,7 @@
 .dashboard-greeting h1 {
   margin: 0;
   color: #ffffff;
-  font-size: 34px;
+  font-size: 30px;
   font-weight: 800;
   letter-spacing: 1px;
 }
@@ -94,17 +94,17 @@
 }
 /* 上部3カード */
 .dashboard-top-grid {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   display: grid;
   grid-template-columns: 1.25fr 1.14fr 1.03fr;
-  gap: 14px;
+  gap: 12px;
 }
 .dashboard-top-grid .dashboard-card {
-  height: 137px;
+  height: 112px;
 }
 /* 集中状態 */
 .dashboard-focus-card {
-  padding: 23px 21px;
+  padding: 14px 20px;
   display: flex;
   align-items: center;
   gap: 21px;
@@ -148,7 +148,7 @@
 }
 /* 作業時間 */
 .dashboard-work-card {
-  padding: 23px 20px;
+  padding: 12px 18px;
 }
 .dashboard-work-top {
   display: flex;
@@ -181,7 +181,7 @@
   line-height: 1;
 }
 .dashboard-progress-row {
-  margin-top: 15px;
+  margin-top: 8px;
   margin-left: 72px;
   display: flex;
   align-items: center;
@@ -211,7 +211,7 @@
 }
 /* 保留通知 */
 .dashboard-notification-card {
-  padding: 22px;
+  padding: 14px 18px;
   display: flex;
   align-items: center;
   gap: 20px;
@@ -277,9 +277,9 @@
 }
 /* 今日の作業リズム */
 .dashboard-rhythm-card {
-  height: 221px;
-  margin-bottom: 15px;
-  padding: 17px 20px;
+  height: 190px;
+  margin-bottom: 12px;
+  padding: 12px 18px;
 }
 .dashboard-day-button {
   min-width: 72px;
@@ -296,27 +296,27 @@
   cursor: pointer;
 }
 .dashboard-rhythm-content {
-  height: 160px;
+  height: 137px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 210px;
   gap: 20px;
 }
 .dashboard-chart-wrapper {
-  padding-top: 15px;
+  padding-top: 8px;
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);
 }
 .dashboard-chart-y {
   padding-top: 3px;
   color: #8690a7;
-  font-size: 8px;
+  font-size: 10px;
 }
 .dashboard-chart-y > span {
   display: block;
   margin-bottom: 14px;
 }
 .dashboard-y-labels {
-  height: 81px;
+  height: 68px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -330,7 +330,7 @@
   justify-content: flex-end;
 }
 .dashboard-chart-bars {
-  height: 113px;
+  height: 94px;
   padding: 0 4px;
   display: flex;
   align-items: flex-end;
@@ -364,11 +364,11 @@
   display: flex;
   justify-content: space-between;
   color: #8b94a9;
-  font-size: 7px;
+  font-size: 10px;
 }
 /* グラフ右側の説明 */
 .dashboard-rhythm-message {
-  margin-top: 15px;
+  margin-top: 8px;
   padding: 0 16px;
   display: flex;
   flex-direction: column;
@@ -389,7 +389,7 @@
 .dashboard-rhythm-message p {
   margin: 0;
   color: #b2b7c6;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.8;
 }
 /* 下部3カード */
@@ -399,8 +399,8 @@
   gap: 13px;
 }
 .dashboard-bottom-grid > .dashboard-card {
-  height: 400px;
-  padding: 20px;
+  height: auto;
+  padding: 14px;
 }
 /* 最近の介入履歴 */
 .dashboard-text-button {
@@ -408,17 +408,17 @@
   border: 0;
   background: transparent;
   color: #e59dca;
-  font-size: 8px;
+  font-size: 10px;
   text-decoration: underline;
   cursor: pointer;
 }
 .dashboard-history-list {
-  margin-top: 19px;
+  margin-top: 10px;
   display: flex;
   flex-direction: column;
 }
 .dashboard-history-item {
-  min-height: 45px;
+  min-height: 36px;
   position: relative;
   display: grid;
   grid-template-columns: 10px 38px 1fr;
@@ -429,7 +429,7 @@
 .dashboard-history-item:not(:last-child)::after {
   content: "";
   width: 1px;
-  height: 35px;
+  height: 26px;
   position: absolute;
   top: 11px;
   left: 3px;
@@ -457,16 +457,16 @@
 }
 .dashboard-history-time {
   color: #c0c6d4;
-  font-size: 8px;
+  font-size: 10px;
 }
 .dashboard-history-item strong {
   display: block;
-  font-size: 9px;
+  font-size: 11px;
 }
 .dashboard-history-item p {
   margin: 3px 0 0;
   color: #838ca2;
-  font-size: 7px;
+  font-size: 10px;
 }
 /* AI判断理由 */
 .dashboard-ai-card {
@@ -486,14 +486,14 @@
   border-radius: 15px;
   background: #293146;
   color: #ffffff;
-  font-size: 8px;
+  font-size: 10px;
   cursor: pointer;
 }
 .dashboard-ai-description {
-  margin: 19px 0 16px;
-  max-width: 330px;
+  margin: 10px 0;
+  max-width: none;
   color: #d3d6df;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.8;
 }
 .dashboard-ai-reasons {
@@ -526,7 +526,7 @@
 .dashboard-ai-reason p {
   margin: 0;
   color: #bdc3d2;
-  font-size: 8px;
+  font-size: 11px;
 }
 .dashboard-ai-detail {
   margin-top: 12px;
@@ -534,19 +534,19 @@
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.05);
   color: #b8becd;
-  font-size: 8px;
+  font-size: 11px;
   line-height: 1.7;
 }
 /* 接続一覧 */
 .dashboard-connections-list {
-  margin-top: 18px;
+  margin-top: 10px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 4px;
 }
 .dashboard-connection-item {
-  min-height: 35px;
-  padding: 6px 8px;
+  min-height: 30px;
+  padding: 3px 8px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -555,8 +555,8 @@
   background: rgba(255, 255, 255, 0.035);
 }
 .dashboard-device-icon {
-  width: 25px;
-  height: 25px;
+  width: 22px;
+  height: 22px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -568,14 +568,14 @@
 }
 .dashboard-connection-item strong {
   flex: 1;
-  font-size: 8px;
+  font-size: 11px;
 }
 .dashboard-device-status {
   display: flex;
   align-items: center;
   gap: 4px;
   color: #aeb5c5;
-  font-size: 7px;
+  font-size: 10px;
 }
 .dashboard-device-dot {
   width: 6px;
@@ -589,7 +589,7 @@
     0 0 7px rgba(67, 225, 192, 0.7);
 }
 /* 小さい画面用 */
-@media (max-width: 1200px) {
+@media (max-width: 1050px) {
   .dashboard-main {
     padding-left: 22px;
     padding-right: 22px;
@@ -618,3 +618,28 @@
     grid-column: auto;
   }
 }
+
+/* 上部ナビゲーション対応：狭い画面では自然にスクロール */
+.dashboard { flex-direction: column; }
+.dashboard-main { width: 100%; }
+.dashboard-bottom-grid > .dashboard-card { min-width: 0; }
+@media (max-width: 900px) {
+  .dashboard-header { flex-wrap: wrap; }
+  .dashboard-header-right { gap: 16px; }
+  .dashboard-rhythm-card { height: auto; }
+  .dashboard-rhythm-content { height: auto; }
+  .dashboard-rhythm-message { display: flex; padding: 12px; }
+}
+
+/* 日付・時刻を右上に横並びで表示 */
+.dashboard-date-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+  min-height: 36px;
+  white-space: nowrap;
+}
+.dashboard-date-row span { color: #c6ccda; font-size: 13px; }
+.dashboard-date-row strong { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }

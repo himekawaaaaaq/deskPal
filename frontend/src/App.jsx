@@ -31,6 +31,7 @@ function App() {
     <div
       style={{
         display: 'flex',
+        flexDirection: 'column',
         minHeight: '100vh',
         background: '#101827',
         color: '#ffffff',
