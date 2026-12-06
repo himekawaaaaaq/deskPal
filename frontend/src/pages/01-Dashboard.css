@@ -643,3 +643,85 @@
 }
 .dashboard-date-row span { color: #c6ccda; font-size: 13px; }
 .dashboard-date-row strong { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+/* 最終サイズ調整 */
+.dashboard-section-header h2 {
+  font-size: 17px;
+}
+
+.dashboard-focus-content strong,
+.dashboard-work-top strong,
+.dashboard-notification-card strong {
+  font-size: 34px;
+}
+
+.dashboard-history-item strong,
+.dashboard-connection-item strong,
+.dashboard-ai-reason p {
+  font-size: 14px;
+}
+
+.dashboard-history-item p,
+.dashboard-history-time,
+.dashboard-device-status {
+  font-size: 12px;
+}
+
+.dashboard-history-item {
+  min-height: 44px;
+}
+
+.dashboard-connection-item {
+  min-height: 38px;
+}
+
+.dashboard-device-icon {
+  width: 28px;
+  height: 28px;
+  font-size: 15px;
+}
+
+/* PC画面の高さに合わせる */
+@media (min-width: 1101px) and (min-height: 780px) {
+  .dashboard {
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .dashboard-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
+
+  .dashboard-top-grid {
+    flex-shrink: 0;
+  }
+
+  .dashboard-top-grid .dashboard-card {
+    height: clamp(120px, 15vh, 165px);
+  }
+
+  .dashboard-rhythm-card {
+    flex: 1 0 190px;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dashboard-rhythm-content {
+    flex: 1;
+    height: auto;
+  }
+
+  .dashboard-chart-bars {
+    flex: 1;
+    min-height: 94px;
+    height: auto;
+  }
+
+  .dashboard-bottom-grid {
+    flex: 1 0 auto;
+  }
+}

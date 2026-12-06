@@ -31,7 +31,7 @@
 .voice-header-label {
   margin: 0 0 5px;
   color: #d792ff;
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 1.5px;
 }
@@ -46,7 +46,7 @@
 .voice-header-description {
   margin: 7px 0 0;
   color: #9ca5ba;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .voice-engine-status {
@@ -60,7 +60,7 @@
   border-radius: 12px;
   background: #192338;
   color: #aab1c2;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -106,7 +106,7 @@
 .voice-section-title span,
 .voice-setting-heading span {
   color: #939caf;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 1px;
@@ -115,7 +115,7 @@
 .voice-section-title h2,
 .voice-setting-heading h2 {
   margin: 5px 0 0;
-  font-size: 14px;
+  font-size: 18px;
   line-height: 1.2;
 }
 
@@ -177,11 +177,11 @@
 
 .voice-item-label {
   color: #8e97ab;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .voice-engine-content strong {
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .voice-engine-badge {
@@ -194,7 +194,7 @@
   border: 1px solid #3b455a;
   border-radius: 20px;
   color: #9da5b7;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .voice-engine-badge > span {
@@ -210,13 +210,13 @@
   box-shadow: 0 0 7px rgba(67, 225, 192, 0.65);
 }
 
-/* 声・速度・音量 */
+/* 速度・音量 */
 .voice-settings-grid {
   height: 178px;
   margin-bottom: 13px;
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 13px;
 }
 
@@ -225,38 +225,6 @@
   padding: 18px;
   display: flex;
   flex-direction: column;
-}
-
-.voice-label {
-  margin-top: 18px;
-  margin-bottom: 7px;
-  display: block;
-  color: #9aa3b6;
-  font-size: 9px;
-}
-
-.voice-select {
-  width: 100%;
-  height: 36px;
-  padding: 0 12px;
-  border: 1px solid #414b61;
-  border-radius: 9px;
-  outline: none;
-  background: #1b2539;
-  color: #ffffff;
-  font-family: inherit;
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.voice-select:focus {
-  border-color: #cf83aa;
-}
-
-.voice-value-description {
-  margin: 7px 0 0;
-  color: #818b9f;
-  font-size: 8px;
 }
 
 .voice-range-value {
@@ -276,132 +244,19 @@
   cursor: pointer;
 }
 
-/* 速度ラベル */
-.voice-speed-labels {
-  width: 100%;
-  height: 28px;
-  margin-top: 7px;
-  position: relative;
-  color: #8a94a8;
-  font-size: 7px;
-}
-
-.voice-speed-labels > span {
-  position: absolute;
-  top: 0;
-  min-width: 45px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  line-height: 1.2;
-}
-
-.voice-speed-labels small {
-  color: #6f798e;
-  font-size: 7px;
-}
-
-.voice-speed-slow {
-  left: 0;
-  align-items: flex-start;
-  text-align: left;
-}
-
-.voice-speed-normal {
-  left: 33.333%;
-  align-items: center;
-  text-align: center;
-  transform: translateX(-50%);
-}
-
-.voice-speed-fast {
-  right: 0;
-  align-items: flex-end;
-  text-align: right;
-}
-
-/* 音量ラベル */
-.voice-volume-labels {
-  width: 100%;
-  margin-top: 7px;
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  color: #8a94a8;
-  font-size: 7px;
-  line-height: 1.2;
-}
-
-.voice-volume-labels span:first-child {
-  text-align: left;
-}
-
-.voice-volume-labels span:nth-child(2) {
-  text-align: center;
-}
-
-.voice-volume-labels span:last-child {
-  text-align: right;
-}
-
 /* 下部 */
 .voice-bottom-grid {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(330px, 0.8fr) minmax(500px, 1.2fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 13px;
 }
 
-.voice-character-card,
 .voice-cache-card {
   height: 100%;
   min-height: 0;
   padding: 20px;
-}
-
-/* キャラクター */
-.voice-character-preview {
-  height: 78px;
-  margin-top: 20px;
-  padding: 13px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  border: 1px solid #39445a;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
-}
-
-.voice-character-avatar {
-  width: 48px;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #373b62, #4b3559);
-  color: #e2adff;
-  font-size: 23px;
-}
-
-.voice-character-preview > div:last-child {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.voice-character-preview span {
-  color: #8f98ab;
-  font-size: 8px;
-}
-
-.voice-character-preview strong {
-  font-size: 13px;
-}
-
-.voice-character-card .voice-label {
-  margin-top: 18px;
 }
 
 /* キャッシュ */
@@ -415,7 +270,7 @@
   margin: 16px 0 10px;
   flex-shrink: 0;
   color: #9ca5b8;
-  font-size: 9px;
+  font-size: 13px;
 }
 
 .voice-phrase-input-row {
@@ -437,7 +292,7 @@
   background: #1b2539;
   color: #ffffff;
   font-family: inherit;
-  font-size: 9px;
+  font-size: 13px;
 }
 
 .voice-text-input::placeholder {
@@ -457,7 +312,7 @@
   background: linear-gradient(135deg, #cf7e9f, #dd8fad);
   color: #ffffff;
   font-family: inherit;
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -525,7 +380,7 @@
   border-radius: 7px;
   background: #343b59;
   color: #e59ac0;
-  font-size: 10px;
+  font-size: 14px;
 }
 
 .voice-phrase-text {
@@ -533,7 +388,7 @@
   flex: 1;
   overflow: hidden;
   color: #d9dce5;
-  font-size: 9px;
+  font-size: 13px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -547,7 +402,7 @@
   background: transparent;
   color: #e28ba9;
   font-family: inherit;
-  font-size: 8px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -560,7 +415,7 @@
   border: 1px dashed #39445a;
   border-radius: 9px;
   color: #747f94;
-  font-size: 9px;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -587,7 +442,6 @@
     grid-template-columns: 1fr;
   }
 
-  .voice-character-card,
   .voice-cache-card {
     min-height: 300px;
   }
@@ -598,5 +452,152 @@
 
   .voice-phrase-list {
     max-height: 190px;
+  }
+}
+/* レビュー対応：カードの余白と文字の読みやすさ */
+.voice-main { overflow-y: auto; }
+.voice-header { height: auto; min-height: 82px; }
+.voice-settings-grid { height: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.voice-setting-card { height: auto; min-height: 166px; }
+.voice-bottom-grid { flex: 0 0 auto; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.voice-cache-card { height: auto; min-height: 300px; }
+.voice-card { box-sizing: border-box; }
+.voice-text-input, .voice-add-button { height: 40px; }
+.voice-phrase-input-row { height: 40px; }
+.voice-phrase-list { max-height: 240px; flex: 0 1 auto; }
+.voice-phrase-item { min-height: 42px; box-sizing: border-box; }
+.voice-delete-button { min-height: 30px; }
+/* 削除確認ダイアログ */
+.voice-modal-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.65); }
+.voice-modal { width: min(420px, 100%); box-sizing: border-box; padding: 24px; border: 1px solid #414b61; border-radius: 15px; background: #202a40; color: white; box-shadow: 0 20px 60px #0008; }
+.voice-modal h2 { margin: 0 0 16px; font-size: 20px; }
+.voice-modal p { font-size: 14px; color: #b6bfd1; overflow-wrap: anywhere; }
+.voice-modal .voice-modal-phrase { padding: 12px; background: #192338; border-radius: 8px; color: white; }
+.voice-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.voice-modal-actions button { padding: 10px 16px; border: 1px solid #414b61; border-radius: 8px; background: #192338; color: white; font: inherit; cursor: pointer; }
+.voice-modal-actions .voice-modal-confirm { background: #a43e65; }
+@media (max-width: 1100px) {
+  .voice-settings-grid, .voice-bottom-grid { grid-template-columns: 1fr; }
+  .voice-setting-card { margin-bottom: 0; }
+  .voice-cache-card { margin-top: 0; }
+}
+
+/* 上部ナビゲーション対応・コンパクト表示 */
+.voice-page { height: 100dvh; min-height: 0; flex-direction: column; overflow: hidden; }
+.voice-main { height: auto; min-height: 0; flex: 1; padding: 16px 28px; display: flex; overflow-y: auto; }
+.voice-header { min-height: 68px; margin-bottom: 10px; }
+.voice-header h1 { font-size: 27px; }
+.voice-engine-card { height: 76px; margin-bottom: 10px; }
+.voice-settings-grid { margin-bottom: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.voice-setting-card { min-height: 128px; padding: 14px 18px; }
+.voice-range-value { margin-top: 10px; }
+.voice-range { margin-top: 12px; }
+.voice-bottom-grid { flex: 1 0 auto; }
+.voice-cache-card { min-height: 220px; height: 100%; padding: 16px 20px; }
+.voice-cache-description { margin: 10px 0; }
+.voice-phrase-list { flex: 1 1 auto; max-height: none; min-height: 110px; }
+@media (max-width: 700px) {
+  .voice-main { padding: 12px; }
+  .voice-settings-grid { grid-template-columns: 1fr; }
+  .voice-header, .voice-engine-card { height: auto; flex-wrap: wrap; gap: 10px; }
+  .voice-engine-card { padding: 12px; }
+  .voice-engine-content { flex-wrap: wrap; gap: 10px; }
+}
+/* 最終サイズ調整 */
+.voice-header h1 {
+  font-size: 30px;
+}
+
+.voice-section-title h2,
+.voice-setting-heading h2 {
+  font-size: 20px;
+}
+
+.voice-section-icon,
+.voice-setting-icon {
+  width: 46px;
+  height: 46px;
+  font-size: 23px;
+}
+
+.voice-range-value {
+  font-size: 32px;
+}
+
+.voice-range {
+  height: 8px;
+  margin-top: 18px;
+}
+
+.voice-setting-card {
+  min-height: 148px;
+}
+
+.voice-cache-description,
+.voice-text-input,
+.voice-add-button,
+.voice-phrase-text {
+  font-size: 15px;
+}
+
+.voice-phrase-input-row,
+.voice-text-input,
+.voice-add-button {
+  height: 44px;
+}
+
+.voice-add-button {
+  width: 94px;
+}
+
+.voice-phrase-item {
+  min-height: 50px;
+  padding: 6px 12px;
+}
+
+.voice-phrase-icon {
+  width: 32px;
+  height: 32px;
+  font-size: 18px;
+}
+
+.voice-delete-button {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.voice-phrase-list {
+  gap: 9px;
+}
+
+/* PC画面の高さに合わせる */
+@media (min-width: 901px) and (min-height: 780px) {
+  .voice-engine-card {
+    height: clamp(82px, 11vh, 110px);
+  }
+
+  .voice-settings-grid {
+    height: clamp(155px, 20vh, 205px);
+  }
+
+  .voice-setting-card {
+    height: 100%;
+    justify-content: center;
+  }
+
+  .voice-bottom-grid {
+    flex: 1 1 0;
+    min-height: 250px;
+  }
+
+  .voice-cache-card {
+    min-height: 0;
+  }
+
+  .voice-phrase-list {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
   }
 }

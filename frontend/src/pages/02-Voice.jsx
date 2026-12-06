@@ -7,17 +7,11 @@ function Voice({ currentPage, setCurrentPage }) {
   // VOICEVOXの接続状態（現在は画面表示用の仮データ）
   const [engineConnected] = useState(true)
 
-  // 声の設定
-  const [voice, setVoice] = useState('四国めたん')
-
   // 話す速さ
   const [speed, setSpeed] = useState(1.0)
 
   // 音量
   const [volume, setVolume] = useState(50)
-
-  // 現在選択されているマイセット
-  const [character, setCharacter] = useState('セットA')
 
   // 登録されている定型文
   const [phrases, setPhrases] = useState([
@@ -28,6 +22,9 @@ function Voice({ currentPage, setCurrentPage }) {
 
   // 新しく入力する定型文
   const [newPhrase, setNewPhrase] = useState('')
+
+  // 削除確認中の定型文の番号（null は閉じた状態）
+  const [deleteIndex, setDeleteIndex] = useState(null)
 
   // 定型文を追加する処理
   const addPhrase = () => {
@@ -64,7 +61,7 @@ function Voice({ currentPage, setCurrentPage }) {
 
   return (
     <div className="voice-page">
-      {/* 共通サイドバー */}
+      {/* 共通上部ナビゲーション */}
       <Sidebar
         currentPage={currentPage}
         setCurrentPage={setCurrentPage}
@@ -75,13 +72,13 @@ function Voice({ currentPage, setCurrentPage }) {
         <header className="voice-header">
           <div>
             <p className="voice-header-label">
-              VOICE SETTINGS
+              音声設定
             </p>
 
             <h1>ボイス設定</h1>
 
             <p className="voice-header-description">
-              Desk PALの声や話し方を設定できます。
+              Desk PALの話す速さや音量を設定できます。
             </p>
           </div>
 
@@ -109,8 +106,8 @@ function Voice({ currentPage, setCurrentPage }) {
             </div>
 
             <div>
-              <span>ENGINE</span>
-              <h2>VOICEVOX Engine</h2>
+              <span>エンジン</span>
+              <h2>VOICEVOXエンジン</h2>
             </div>
           </div>
 
@@ -143,50 +140,8 @@ function Voice({ currentPage, setCurrentPage }) {
           </div>
         </section>
 
-        {/* 声・速度・音量の設定 */}
+        {/* 速度・音量の設定 */}
         <section className="voice-settings-grid">
-          {/* 声の選択 */}
-          <article className="voice-card voice-setting-card">
-            <div className="voice-setting-heading">
-              <div className="voice-setting-icon">
-                ♪
-              </div>
-
-              <div>
-                <span>VOICE</span>
-                <h2>声</h2>
-              </div>
-            </div>
-
-            <label className="voice-label">
-              使用する声
-            </label>
-
-            <select
-              className="voice-select"
-              value={voice}
-              onChange={(event) =>
-                setVoice(event.target.value)
-              }
-            >
-              <option value="四国めたん">
-                四国めたん
-              </option>
-
-              <option value="ずんだもん">
-                ずんだもん
-              </option>
-
-              <option value="春日部つむぎ">
-                春日部つむぎ
-              </option>
-            </select>
-
-            <p className="voice-value-description">
-              現在：{voice}
-            </p>
-          </article>
-
           {/* 話す速さ */}
           <article className="voice-card voice-setting-card">
             <div className="voice-setting-heading">
@@ -195,18 +150,19 @@ function Voice({ currentPage, setCurrentPage }) {
               </div>
 
               <div>
-                <span>SPEED</span>
+                <span>スピード</span>
                 <h2>話す速さ</h2>
               </div>
             </div>
 
             <div className="voice-range-value">
-              {Number(speed).toFixed(1)}x
+              {Number(speed).toFixed(1)}倍
             </div>
 
             <input
               className="voice-range"
               type="range"
+              aria-label="話す速さ"
               min="0.5"
               max="2"
               step="0.1"
@@ -216,22 +172,6 @@ function Voice({ currentPage, setCurrentPage }) {
               }
             />
 
-            <div className="voice-speed-labels">
-              <span className="voice-speed-slow">
-                0.5x
-                <small>ゆっくり</small>
-              </span>
-
-              <span className="voice-speed-normal">
-                1.0x
-                <small>標準</small>
-              </span>
-
-              <span className="voice-speed-fast">
-                2.0x
-                <small>速い</small>
-              </span>
-            </div>
           </article>
 
           {/* 音量 */}
@@ -242,7 +182,7 @@ function Voice({ currentPage, setCurrentPage }) {
               </div>
 
               <div>
-                <span>VOLUME</span>
+                <span>ボリューム</span>
                 <h2>音量</h2>
               </div>
             </div>
@@ -254,6 +194,7 @@ function Voice({ currentPage, setCurrentPage }) {
             <input
               className="voice-range"
               type="range"
+              aria-label="音量"
               min="0"
               max="100"
               step="1"
@@ -263,63 +204,11 @@ function Voice({ currentPage, setCurrentPage }) {
               }
             />
 
-            <div className="voice-volume-labels">
-              <span>0%</span>
-              <span>50%</span>
-              <span>100%</span>
-            </div>
           </article>
         </section>
 
-        {/* マイセット・キャッシュ管理 */}
+        {/* キャッシュ管理 */}
         <section className="voice-bottom-grid">
-          {/* マイセット */}
-          <article className="voice-card voice-character-card">
-            <div className="voice-section-title">
-              <div className="voice-section-icon purple">
-                ✦
-              </div>
-
-              <div>
-                <span>CHARACTER</span>
-                <h2>マイセット</h2>
-              </div>
-            </div>
-
-            {/* 現在選択されているセット */}
-            <div className="voice-character-preview">
-              <div className="voice-character-avatar">
-                ◇
-              </div>
-
-              <div>
-                <span>現在のセット</span>
-                <strong>{character}</strong>
-              </div>
-            </div>
-
-            {/* セットの選択 */}
-            <label className="voice-label">
-              セット
-            </label>
-
-            <select
-              className="voice-select"
-              value={character}
-              onChange={(event) =>
-                setCharacter(event.target.value)
-              }
-            >
-              <option value="セットA">
-                セットA
-              </option>
-
-              <option value="セットB">
-                セットB
-              </option>
-            </select>
-          </article>
-
           {/* キャッシュ管理 */}
           <article className="voice-card voice-cache-card">
             <div className="voice-section-title">
@@ -328,7 +217,7 @@ function Voice({ currentPage, setCurrentPage }) {
               </div>
 
               <div>
-                <span>CACHE</span>
+                <span>キャッシュ</span>
                 <h2>キャッシュ管理</h2>
               </div>
             </div>
@@ -385,7 +274,7 @@ function Voice({ currentPage, setCurrentPage }) {
                     type="button"
                     className="voice-delete-button"
                     onClick={() =>
-                      deletePhrase(index)
+                      setDeleteIndex(index)
                     }
                   >
                     削除
@@ -395,6 +284,26 @@ function Voice({ currentPage, setCurrentPage }) {
             </div>
           </article>
         </section>
+
+        {/* 定型文の削除確認：キャンセル時は何も削除しない */}
+        {deleteIndex !== null && (
+          <div className="voice-modal-overlay" onClick={() => setDeleteIndex(null)}>
+            <section className="voice-modal" role="dialog" aria-modal="true"
+              aria-labelledby="voice-modal-title" onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => { if (event.key === 'Escape') setDeleteIndex(null) }}>
+              <h2 id="voice-modal-title">定型文を削除しますか？</h2>
+              <p className="voice-modal-phrase">{phrases[deleteIndex]}</p>
+              <p>削除すると一覧から取り除かれます。</p>
+              <div className="voice-modal-actions">
+                <button type="button" autoFocus onClick={() => setDeleteIndex(null)}>キャンセル</button>
+                <button type="button" className="voice-modal-confirm" onClick={() => {
+                  deletePhrase(deleteIndex)
+                  setDeleteIndex(null)
+                }}>削除する</button>
+              </div>
+            </section>
+          </div>
+        )}
       </main>
     </div>
   )
