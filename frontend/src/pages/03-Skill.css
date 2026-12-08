@@ -53,12 +53,6 @@
   font-weight: 700;
 }
 
-.skill-header p {
-  margin: 0;
-  color: #aeb8ca;
-  font-size: 15px;
-}
-
 /* ========================================
    左右のパネル
 ======================================== */
@@ -550,10 +544,45 @@
   .skill-grid { min-height: 0; }
   .skill-panel { min-height: 0; }
   .skill-tool-list, .skill-list { min-height: 0; overflow-y: auto; }
-  .skill-tool-row, .skill-item { flex: 1 0 78px; }
+  .skill-tool-row, .skill-item { flex: 0 0 auto; }
 }
 @media (max-width: 600px) {
   .skill-add-button { font-size: 12px; }
   .skill-row-info h3 { font-size: 17px; }
   .skill-row-info p { font-size: 13px; }
 }
+
+/* レビュー対応：一覧を上詰めにして項目サイズを維持 */
+.skill-tool-list, .skill-list {
+  justify-content: flex-start;
+  align-items: stretch;
+  min-width: 0;
+}
+.skill-tool-row, .skill-item {
+  box-sizing: border-box;
+  width: 100%;
+  flex: 0 0 auto;
+  min-height: 84px;
+}
+.skill-panel-header, .skill-filters, .skill-header { flex-shrink: 0; }
+/* PCでは左右の一覧を個別にスクロール */
+@media (min-width: 1101px) and (min-height: 700px) {
+  .skill-page { height: 100dvh; min-height: 0; overflow: hidden; }
+  .skill-main { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 18px 24px; }
+  .skill-grid { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .skill-panel { min-height: 0; overflow: hidden; }
+  .skill-tool-list, .skill-list {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: #46516a #1b2434;
+    padding-right: 4px;
+  }
+}
+
+/* ページタイトルの説明文削除に伴う余白調整 */
+.skill-header { margin-bottom: 12px; }
+.skill-header h1 { margin: 0; }
+.skill-header-icon { line-height: 1; }

@@ -22,16 +22,9 @@ function Dashboard({
 
   // 日付
   const dateText = now.toLocaleDateString('ja-JP', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
+    month: 'long',
+    day: 'numeric',
     weekday: 'short',
-  })
-
-  // 時刻
-  const timeText = now.toLocaleTimeString('ja-JP', {
-    hour: '2-digit',
-    minute: '2-digit',
   })
 
   // AI判断理由の詳細表示
@@ -138,10 +131,9 @@ function Dashboard({
 
       <main className="dashboard-main">
 
-        {/* 日付と時刻（ナビゲーションの外） */}
+        {/* 月日（ダッシュボード左上） */}
         <div className="dashboard-date-row">
           <span>{dateText}</span>
-          <strong>{timeText}</strong>
         </div>
 
         {/* 上部カード */}
