@@ -2,7 +2,7 @@ import './Sidebar.css'
 
 function Sidebar({ currentPage, setCurrentPage }) {
   return (
-    <aside className="sidebar">
+    <header className="sidebar">
       {/* ロゴ */}
       <div className="sidebar-logo">
         <div className="sidebar-logo-icon">✦</div>
@@ -39,9 +39,7 @@ function Sidebar({ currentPage, setCurrentPage }) {
         >
           <span className="sidebar-menu-icon">↗</span>
           <span>
-            連携ツール・
-            <br />
-            Skill管理
+            連携ツール・Skill管理
           </span>
         </button>
 
@@ -55,19 +53,20 @@ function Sidebar({ currentPage, setCurrentPage }) {
         </button>
       </nav>
 
-      {/* 下部メニュー */}
-      <div className="sidebar-bottom">
-        <button type="button" className="sidebar-menu-item">
-          <span className="sidebar-menu-icon">⚙</span>
-          <span>設定</span>
-        </button>
-
-        <button type="button" className="sidebar-menu-item">
+      {/* 接続状況・アカウント・設定 */}
+      <div className="sidebar-status">
+        <div className="sidebar-connection">
+          <span className="sidebar-online-dot" />
+          接続中
+        </div>
+        <button type="button" className="sidebar-menu-item" disabled aria-label="アカウント" title="アカウント">
           <span className="sidebar-menu-icon">👤</span>
-          <span>ユーザー</span>
+        </button>
+        <button type="button" className="sidebar-menu-item" disabled aria-label="設定" title="設定">
+          <span className="sidebar-menu-icon">⚙</span>
         </button>
       </div>
-    </aside>
+    </header>
   )
 }
 

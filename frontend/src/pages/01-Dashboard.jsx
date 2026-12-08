@@ -9,9 +9,6 @@ function Dashboard({
   // 現在日時
   const [now, setNow] = useState(new Date())
 
-  // AI判断理由の詳細表示
-  const [showAiDetail, setShowAiDetail] = useState(false)
-
   // 現在時刻を更新
   useEffect(() => {
     const timer = setInterval(() => {
@@ -36,6 +33,9 @@ function Dashboard({
     hour: '2-digit',
     minute: '2-digit',
   })
+
+  // AI判断理由の詳細表示
+  const [showAiDetail, setShowAiDetail] = useState(false)
 
   // 今日の作業リズム
   const rhythmData = [
@@ -138,27 +138,11 @@ function Dashboard({
 
       <main className="dashboard-main">
 
-        {/* ヘッダー */}
-        <header className="dashboard-header">
-          <div className="dashboard-greeting">
-            <h1>おかえりなさい。</h1>
-            <p>今日も、いい一日になりますように。</p>
-          </div>
-
-          <div className="dashboard-header-right">
-
-            <div className="dashboard-connection">
-              <span className="dashboard-online-dot"></span>
-              <span>接続中</span>
-            </div>
-
-            <div className="dashboard-clock">
-              <span>{dateText}</span>
-              <strong>{timeText}</strong>
-            </div>
-
-          </div>
-        </header>
+        {/* 日付と時刻（ナビゲーションの外） */}
+        <div className="dashboard-date-row">
+          <span>{dateText}</span>
+          <strong>{timeText}</strong>
+        </div>
 
         {/* 上部カード */}
         <section className="dashboard-top-grid">
