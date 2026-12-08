@@ -1,7 +1,9 @@
+
 import { useState } from 'react'
 import Dashboard from './pages/01-Dashboard.jsx'
 import Voice from './pages/02-Voice.jsx'
 import Skill from './pages/03-Skill.jsx'
+import Log from './pages/04-Log.jsx'
 import Sidebar from './components/Sidebar.jsx'
 
 function App() {
@@ -33,6 +35,16 @@ function App() {
   if (currentPage === 'skill') {
     return (
       <Skill
+        currentPage={currentPage}
+        setCurrentPage={setCurrentPage}
+      />
+    )
+  }
+
+  // 04 データ・ログ確認
+  if (currentPage === 'log') {
+    return (
+      <Log
         currentPage={currentPage}
         setCurrentPage={setCurrentPage}
       />
