@@ -71,15 +71,8 @@ function Voice({ currentPage, setCurrentPage }) {
         {/* ヘッダー */}
         <header className="voice-header">
           <div>
-            <p className="voice-header-label">
-              音声設定
-            </p>
-
             <h1>ボイス設定</h1>
 
-            <p className="voice-header-description">
-              Desk PALの話す速さや音量を設定できます。
-            </p>
           </div>
 
           {/* VOICEVOXの接続状態 */}

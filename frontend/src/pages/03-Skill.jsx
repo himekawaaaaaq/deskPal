@@ -154,9 +154,6 @@ function Skill({ currentPage, setCurrentPage }) {
           <div className="skill-header-icon">✦</div>
           <div>
             <h1>連携ツール・Skill管理</h1>
-            <p>
-              外部ツールとの連携設定や、deskPALが使うSkillの管理を行います。
-            </p>
           </div>
         </div>
 
