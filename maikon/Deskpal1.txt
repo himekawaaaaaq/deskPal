@@ -1,0 +1,937 @@
+import importlib.util
+import io
+import os
+import shutil
+import socket
+import subprocess
+import threading
+import time
+import wave
+from http import server
+from pathlib import Path
+import socketserver
+from tempfile import TemporaryDirectory
+
+import cv2
+import numpy as np
+import requests
+from dotenv import load_dotenv
+from gpiozero import DigitalInputDevice
+from google import genai
+from google.genai import types
+from libcamera import controls
+from picamera2 import Picamera2
+from ultralytics import YOLO
+
+# ==========================================
+# フォルダ探索（同じ階層 または ./deskpal_voice）
+# ==========================================
+BASE_DIR = Path(__file__).resolve().parent
+VOICE_DIR = BASE_DIR / "deskpal_voice"
+
+for env_candidate in (
+    VOICE_DIR / ".env",
+    BASE_DIR / ".env",
+    Path.cwd() / "deskpal_voice" / ".env",
+    Path.cwd() / ".env",
+):
+    if env_candidate.is_file():
+        load_dotenv(env_candidate, override=False)
+
+
+def _load_voice_speak_function():
+    """deskpal_voice 内の main.py / main_4.py / main_3.py から speak() を読み込む"""
+    search_dirs = [VOICE_DIR, BASE_DIR, Path.cwd() / "deskpal_voice", Path.cwd()]
+    script_names = ["main.py", "main_4.py", "main_3.py"]
+
+    for folder in search_dirs:
+        for fname in script_names:
+            fpath = folder / fname
+            if fpath.is_file():
+                try:
+                    spec = importlib.util.spec_from_file_location(
+                        f"deskpal_voice_mod_{fname.replace('.py', '')}", str(fpath)
+                    )
+                    if spec and spec.loader:
+                        mod = importlib.util.module_from_spec(spec)
+                        spec.loader.exec_module(mod)
+                        speak_fn = getattr(mod, "speak", None)
+                        if callable(speak_fn):
+                            print(f"[Voice] {fpath} の speak() を読み込みました。", flush=True)
+                            return speak_fn
+                except Exception as e:
+                    print(f"[Voice Warning] {fpath} の読み込みに失敗しました: {e}", flush=True)
+    return None
+
+
+main_voicevox_speak = _load_voice_speak_function()
+
+# ==========================================
+# 設定項目（.env 優先、未設定時はデフォルト値）
+# ==========================================
+TOUCH_PIN = int(os.getenv("TOUCH_PIN", "17"))  # AT42QT1010 OUT (BCM17 = 物理ピン11番)
+AWS_ENDPOINT_URL = os.getenv(
+    "AWS_ENDPOINT_URL",
+    "https://your-api-id.execute-api.ap-northeast-1.amazonaws.com/prod/analyze",
+)
+AWS_API_KEY = os.getenv("AWS_API_KEY", "")
+STREAM_PORT = int(os.getenv("STREAM_PORT", "8000"))
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+VOICEVOX_URL = os.getenv("VOICEVOX_URL", "http://127.0.0.1:50021").rstrip("/")
+WHISPER_MODEL_NAME = os.getenv("WHISPER_MODEL", "tiny")
+CAPTURE_DEVICE = os.getenv("CAPTURE_DEVICE", "default")
+PLAYBACK_DEVICE = os.getenv("PLAYBACK_DEVICE", "default")
+
+IMAGE_PATH = "/tmp/capture.jpg"
+RESPONSE_AUDIO_PATH = "/tmp/response_audio"
+
+HTML_PAGE = """\
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>Raspberry Pi V3 Camera Live</title>
+  <style>
+    body {
+      margin: 0;
+      background-color: #111;
+      color: #eee;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    h2 { margin: 12px 0; font-size: 1.1rem; }
+    img {
+      max-width: 95vw;
+      max-height: 85vh;
+      border: 2px solid #444;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <h2>Raspberry Pi V3 カメラ リアルタイム映像</h2>
+  <img src="/stream.mjpg" alt="Camera Stream">
+</body>
+</html>
+"""
+
+
+class StreamingOutput(io.BufferedIOBase):
+    """カメラからのJPEGフレームを保持して配信スレッドへ渡すバッファ"""
+
+    def __init__(self):
+        self.frame = None
+        self.condition = threading.Condition()
+
+    def write(self, buf):
+        with self.condition:
+            self.frame = buf
+            self.condition.notify_all()
+
+
+class StreamingHandler(server.BaseHTTPRequestHandler):
+    output: StreamingOutput = None
+
+    def do_GET(self):
+        if self.path == "/":
+            content = HTML_PAGE.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
+            self.wfile.flush()
+        elif self.path == "/stream.mjpg":
+            self.send_response(200)
+            self.send_header("Age", "0")
+            self.send_header("Cache-Control", "no-cache, private")
+            self.send_header("Pragma", "no-cache")
+            self.send_header(
+                "Content-Type", "multipart/x-mixed-replace; boundary=FRAME"
+            )
+            self.end_headers()
+            try:
+                with self.output.condition:
+                    initial_frame = self.output.frame
+                if initial_frame is not None:
+                    self._send_jpeg_frame(initial_frame)
+
+                while True:
+                    with self.output.condition:
+                        self.output.condition.wait(timeout=1.0)
+                        frame = self.output.frame
+                    if frame is None:
+                        continue
+                    self._send_jpeg_frame(frame)
+            except Exception:
+                pass
+        else:
+            self.send_error(404)
+            self.end_headers()
+
+    def _send_jpeg_frame(self, frame: bytes) -> None:
+        self.wfile.write(b"--FRAME\r\n")
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(frame)))
+        self.end_headers()
+        self.wfile.write(frame)
+        self.wfile.write(b"\r\n")
+        self.wfile.flush()
+
+    def log_message(self, format, *args):
+        return
+
+
+class StreamingServer(socketserver.ThreadingMixIn, server.HTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+def get_local_ip() -> str:
+    """Raspberry Pi のローカルIPアドレスを取得する"""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except Exception:
+        return "raspberrypi.local"
+
+
+class DeskPalController:
+    def __init__(
+        self,
+        model_path: str = "yolov8n.pt",
+        required_seconds: float = 3.0,
+        reset_seconds: float = 3.0,
+        help_delay_seconds: float = 1.5,
+        camera_auto_off_seconds: float = 15.0,
+        greet_prompt: str = "おはよう",
+        help_prompt: str = "手伝うことはありますか？",
+        audio_mode: str = "voicevox",  # "voicevox" / "wav" / "open_jtalk"
+        wav_files: dict[str, str] | None = None,
+        enable_aws_on_touch: bool = False,
+        enable_gemini_on_touch: bool = True,
+        record_seconds: int = 5,
+    ):
+        print("[Vision] YOLOv8 モデルを読み込み中...", flush=True)
+        self.model = YOLO(model_path)
+        self.face_cascade = self._load_face_cascade()
+
+        self.required_seconds = required_seconds
+        self.reset_seconds = reset_seconds
+        self.help_delay_seconds = help_delay_seconds
+        self.camera_auto_off_seconds = camera_auto_off_seconds
+        self.greet_prompt = greet_prompt
+        self.help_prompt = help_prompt
+        self.enable_aws_on_touch = enable_aws_on_touch
+        self.enable_gemini_on_touch = enable_gemini_on_touch
+        self.record_seconds = record_seconds
+
+        # タッチされるまでカメラを映さないための状態管理
+        self.is_camera_active = False
+        self.camera_last_active_time: float | None = None
+
+        self.is_greeted = False
+        self.greeted_spoken_at: float | None = None
+        self.is_asked_help = False
+        self.detect_start_time: float | None = None
+        self.last_seen_time: float | None = None
+
+        # 音声・カメラ・AI推論・タッチ処理の排他制御
+        self.audio_mode = audio_mode
+        self.wav_files = wav_files or {}
+        self._speech_lock = threading.Lock()
+        self._camera_lock = threading.Lock()
+        self._frame_lock = threading.Lock()
+        self._boxes_lock = threading.Lock()
+
+        self._latest_frame: np.ndarray | None = None
+        self._latest_small_frame: np.ndarray | None = None
+        self._face_boxes: list[tuple[int, int, int, int]] = []
+
+        self._is_processing_touch = False
+        self._stop_event = threading.Event()
+
+        self.picam2: Picamera2 | None = None
+        self.httpd: StreamingServer | None = None
+        self.stream_output: StreamingOutput | None = None
+        self.sensor: DigitalInputDevice | None = None
+
+        self._standby_jpeg = self._create_standby_jpeg()
+
+        # Whisper / Gemini クライアント
+        self._whisper_model = None
+        self._gemini_client = None
+        if self.enable_gemini_on_touch and GEMINI_API_KEY:
+            self._gemini_client = genai.Client(api_key=GEMINI_API_KEY)
+
+    def _get_whisper_model(self):
+        if self._whisper_model is None:
+            import whisper
+
+            print(f"[Whisper] モデル({WHISPER_MODEL_NAME})を読み込み中...", flush=True)
+            self._whisper_model = whisper.load_model(
+                WHISPER_MODEL_NAME, device="cpu"
+            )
+        return self._whisper_model
+
+    def _load_face_cascade(self) -> cv2.CascadeClassifier:
+        """環境差異（apt版 / pip版 OpenCV）を吸収して顔検出器を読み込む"""
+        filename = "haarcascade_frontalface_default.xml"
+        candidates = []
+
+        cv2_data = getattr(cv2, "data", None)
+        if cv2_data is not None and hasattr(cv2_data, "haarcascades"):
+            candidates.append(os.path.join(cv2_data.haarcascades, filename))
+
+        candidates.extend([
+            f"/usr/share/opencv4/haarcascades/{filename}",
+            f"/usr/share/opencv/haarcascades/{filename}",
+            f"/usr/local/share/opencv4/haarcascades/{filename}",
+            f"/tmp/{filename}",
+        ])
+
+        for path in candidates:
+            if os.path.exists(path):
+                cascade = cv2.CascadeClassifier(path)
+                if not cascade.empty():
+                    print(f"[Vision] 顔検出モデルを読み込みました: {path}", flush=True)
+                    return cascade
+
+        fallback_path = f"/tmp/{filename}"
+        url = f"https://raw.githubusercontent.com/opencv/opencv/4.x/data/haarcascades/{filename}"
+        try:
+            print("[Vision] 顔検出モデルをダウンロード中...", flush=True)
+            res = requests.get(url, timeout=15)
+            res.raise_for_status()
+            with open(fallback_path, "wb") as f:
+                f.write(res.content)
+            cascade = cv2.CascadeClassifier(fallback_path)
+            if not cascade.empty():
+                print(f"[Vision] 顔検出モデルを読み込みました: {fallback_path}", flush=True)
+                return cascade
+        except Exception as e:
+            print(f"[Vision Warning] 顔検出モデルの取得に失敗しました: {e}", flush=True)
+
+        return cv2.CascadeClassifier()
+
+    def _create_standby_jpeg(self) -> bytes:
+        """タッチ待機中にブラウザへ配信する黒背景メッセージ画像"""
+        img = np.zeros((360, 640, 3), dtype=np.uint8)
+        cv2.putText(
+            img,
+            "Camera Standby (Touch Sensor to Activate)",
+            (55, 185),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.75,
+            (180, 180, 180),
+            2,
+            cv2.LINE_AA,
+        )
+        ok, buf = cv2.imencode(".jpg", img)
+        return buf.tobytes() if ok else b""
+
+    def _validate_wav_file(self, wav_path: str) -> bool:
+        if not wav_path or not os.path.exists(wav_path):
+            return False
+        if os.path.getsize(wav_path) <= 44:
+            print(f"[Audio Warning] WAVファイルが空またはヘッダのみです: {wav_path}", flush=True)
+            return False
+        try:
+            with wave.open(wav_path, "rb") as wf:
+                if wf.getnframes() == 0:
+                    print(f"[Audio Warning] WAVに音声フレームがありません: {wav_path}", flush=True)
+                    return False
+            return True
+        except wave.Error as e:
+            print(f"[Audio Warning] 不正なWAV形式です ({wav_path}): {e}", flush=True)
+            return False
+
+    def _play_wav_safely(self, wav_path: str) -> bool:
+        if not self._validate_wav_file(wav_path):
+            return False
+
+        candidates = [
+            ["aplay", "-D", PLAYBACK_DEVICE, "-q", wav_path],
+            ["pw-play", wav_path],
+            ["paplay", wav_path],
+            ["aplay", "-q", wav_path],
+            ["ffplay", "-nodisp", "-autoexit", "-loglevel", "error", wav_path],
+        ]
+
+        last_err = ""
+        for cmd in candidates:
+            if shutil.which(cmd[0]) is None:
+                continue
+            try:
+                res = subprocess.run(
+                    cmd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    check=False,
+                )
+                if res.returncode == 0:
+                    return True
+                last_err = f"{' '.join(cmd)} -> {res.stderr.strip()}"
+            except Exception as e:
+                last_err = f"{' '.join(cmd)} -> {e}"
+
+        print(f"[Audio Error] すべての再生方法でWAV再生に失敗しました: {last_err}", flush=True)
+        return False
+
+    def _speak_via_voicevox(self, text: str) -> bool:
+        """deskpal_voice/main.py の speak()（ずんだもん・ノーマル）で発話する"""
+        if main_voicevox_speak is not None:
+            try:
+                main_voicevox_speak(text)
+                return True
+            except Exception as e:
+                print(f"[VOICEVOX Warning] speak() 失敗、HTTP直接呼び出しへ切替: {e}", flush=True)
+
+        try:
+            speakers = requests.get(f"{VOICEVOX_URL}/speakers", timeout=10)
+            speakers.raise_for_status()
+            style_id = next(
+                (
+                    style["id"]
+                    for speaker in speakers.json()
+                    if speaker["name"] == "ずんだもん"
+                    for style in speaker["styles"]
+                    if style["name"] == "ノーマル"
+                ),
+                None,
+            )
+            if style_id is None:
+                raise RuntimeError("ずんだもん（ノーマル）が見つかりません")
+
+            query = requests.post(
+                f"{VOICEVOX_URL}/audio_query",
+                params={"text": text, "speaker": style_id},
+                timeout=15,
+            )
+            query.raise_for_status()
+
+            audio = requests.post(
+                f"{VOICEVOX_URL}/synthesis",
+                params={"speaker": style_id},
+                json=query.json(),
+                timeout=90,
+            )
+            audio.raise_for_status()
+
+            subprocess.run(
+                ["aplay", "-D", PLAYBACK_DEVICE, "-q"],
+                input=audio.content,
+                check=True,
+            )
+            return True
+        except Exception as e:
+            print(f"[VOICEVOX Warning] 発話に失敗しました: {e}", flush=True)
+            return False
+
+    def _find_open_jtalk_resources(self) -> tuple[str | None, str | None]:
+        """Open JTalk の辞書とボイスファイルのパスを取得する"""
+        dic_candidates = [
+            "/var/lib/mecab/dic/open-jtalk/naist-jdic",
+            "/usr/share/open-jtalk/dic",
+        ]
+        voice_candidates = [
+            "/usr/share/hts-voice/mei/mei_normal.htsvoice",
+            "/usr/share/hts-voice/nitech-jp-atr503-m001/nitech_jp_atr503_m001.htsvoice",
+        ]
+        dic_path = next((p for p in dic_candidates if os.path.isdir(p)), None)
+        voice_path = next((p for p in voice_candidates if os.path.isfile(p)), None)
+        return dic_path, voice_path
+
+    def _speak_with_open_jtalk(self, text: str) -> bool:
+        """Open JTalk を使って日本語テキストを音声合成して再生する"""
+        if shutil.which("open_jtalk") is None:
+            return False
+
+        dic_path, voice_path = self._find_open_jtalk_resources()
+        if not dic_path or not voice_path:
+            return False
+
+        tmp_wav = "/tmp/deskpal_tts.wav"
+        try:
+            res = subprocess.run(
+                [
+                    "open_jtalk",
+                    "-x",
+                    dic_path,
+                    "-m",
+                    voice_path,
+                    "-r",
+                    "1.0",
+                    "-ow",
+                    tmp_wav,
+                ],
+                input=text.encode("utf-8"),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            if res.returncode != 0:
+                err_msg = res.stderr.decode("utf-8", errors="ignore").strip()
+                print(f"[Audio Error] open_jtalk の生成に失敗しました: {err_msg}", flush=True)
+                return False
+
+            return self._play_wav_safely(tmp_wav)
+        except Exception as e:
+            print(f"[Audio Error] open_jtalk 実行中にエラーが発生しました: {e}", flush=True)
+            return False
+
+    def play_audio_file(self, audio_path: str) -> None:
+        print(f"[Audio] ファイルを再生中: {audio_path}", flush=True)
+        if audio_path.endswith(".mp3"):
+            for cmd in (
+                ["mpg123", "-q", audio_path],
+                ["pw-play", audio_path],
+                ["paplay", audio_path],
+                ["ffplay", "-nodisp", "-autoexit", "-loglevel", "error", audio_path],
+            ):
+                if shutil.which(cmd[0]) is not None:
+                    res = subprocess.run(cmd, check=False)
+                    if res.returncode == 0:
+                        print("[Audio] 再生完了。", flush=True)
+                        return
+            print("[Audio Error] MP3の再生に失敗しました。", flush=True)
+        else:
+            if self._play_wav_safely(audio_path):
+                print("[Audio] 再生完了。", flush=True)
+
+    def _play_text_backend(self, text: str) -> None:
+        if self.audio_mode == "voicevox":
+            if self._speak_via_voicevox(text):
+                return
+            if text in self.wav_files and self._play_wav_safely(self.wav_files[text]):
+                return
+            if self._speak_with_open_jtalk(text):
+                return
+            print(f"[Audio Info] 音声出力手段が未起動のためログのみ出力: {text}", flush=True)
+            return
+
+        if self.audio_mode == "wav" and text in self.wav_files:
+            wav_path = self.wav_files[text]
+            if self._play_wav_safely(wav_path):
+                return
+
+        if self._speak_with_open_jtalk(text):
+            return
+        print(f"[Audio Info] 音声出力手段が未起動のためログのみ出力: {text}", flush=True)
+
+    def _speak_blocking(self, text: str, on_done=None) -> None:
+        with self._speech_lock:
+            print(f"[Audio]: {text}", flush=True)
+            try:
+                self._play_text_backend(text)
+            finally:
+                if on_done is not None:
+                    on_done(time.time())
+
+    def speak(self, text: str, wait: bool = False, on_done=None) -> None:
+        if wait:
+            self._speak_blocking(text, on_done=on_done)
+            return
+        threading.Thread(
+            target=self._speak_blocking,
+            args=(text, on_done),
+            daemon=True,
+        ).start()
+
+    def _on_greet_finished(self, finished_at: float) -> None:
+        self.greeted_spoken_at = finished_at
+
+    def ask_if_can_help(self) -> None:
+        self.is_asked_help = True
+        self.speak(self.help_prompt, wait=False)
+
+    def reset_presence_state(self) -> None:
+        self.detect_start_time = None
+        self.is_greeted = False
+        self.greeted_spoken_at = None
+        self.is_asked_help = False
+        self.last_seen_time = None
+
+    def init_camera_and_stream(self) -> None:
+        print("[Vision] V3カメラを初期化中...", flush=True)
+        picam2 = Picamera2()
+        config = picam2.create_video_configuration(
+            main={"size": (1280, 720), "format": "RGB888"}
+        )
+        picam2.configure(config)
+        picam2.start()
+        picam2.set_controls({"AfMode": controls.AfModeEnum.Continuous})
+        time.sleep(1.5)
+
+        output = StreamingOutput()
+        output.write(self._standby_jpeg)
+        StreamingHandler.output = output
+
+        httpd = StreamingServer(("", STREAM_PORT), StreamingHandler)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+        self.picam2 = picam2
+        self.httpd = httpd
+        self.stream_output = output
+
+        ip_addr = get_local_ip()
+        print("[Vision] カメラ・映像配信の準備完了（タッチ待機中）。", flush=True)
+        print(f"[Vision] ブラウザ確認URL: http://{ip_addr}:{STREAM_PORT}", flush=True)
+
+    def send_image_to_aws(self, image_path: str) -> str | None:
+        if "your-api-id" in AWS_ENDPOINT_URL:
+            print("[AWS Info] AWS_ENDPOINT_URL が未設定のため送信をスキップしました。", flush=True)
+            return None
+
+        headers = {}
+        if AWS_API_KEY:
+            headers["x-api-key"] = AWS_API_KEY
+
+        print("[AWS] 画像を送信中...", flush=True)
+        with open(image_path, "rb") as img_file:
+            files = {"image": ("capture.jpg", img_file, "image/jpeg")}
+            response = requests.post(
+                AWS_ENDPOINT_URL,
+                headers=headers,
+                files=files,
+                timeout=30,
+            )
+        response.raise_for_status()
+
+        content_type = response.headers.get("Content-Type", "").lower()
+        if "mpeg" in content_type or "mp3" in content_type:
+            audio_file = f"{RESPONSE_AUDIO_PATH}.mp3"
+        else:
+            audio_file = f"{RESPONSE_AUDIO_PATH}.wav"
+
+        with open(audio_file, "wb") as f:
+            f.write(response.content)
+
+        print(f"[AWS] 音声データを受信しました: {audio_file}", flush=True)
+        return audio_file
+
+    def _run_voice_gemini_turn(self, image_path: str) -> None:
+        """タッチ後にマイク録音→Whisper文字起こし→Gemini応答→音声発話"""
+        if not GEMINI_API_KEY or self._gemini_client is None:
+            print("[Gemini Warning] .env に GEMINI_API_KEY が設定されていません。", flush=True)
+            return
+
+        whisper_model = self._get_whisper_model()
+        with TemporaryDirectory() as directory:
+            wav = Path(directory) / "input.wav"
+            print(f"[Mic] {self.record_seconds}秒間録音します...", flush=True)
+            subprocess.run(
+                [
+                    "arecord",
+                    "-D",
+                    CAPTURE_DEVICE,
+                    "-t",
+                    "wav",
+                    "-f",
+                    "S16_LE",
+                    "-r",
+                    "48000",
+                    "-c",
+                    "1",
+                    "-d",
+                    str(self.record_seconds),
+                    str(wav),
+                ],
+                check=True,
+            )
+
+            message = whisper_model.transcribe(
+                str(wav), language="ja", fp16=False
+            )["text"].strip()
+            if not message:
+                print("[Whisper] 発話が聞き取れませんでした。", flush=True)
+                self.speak("すみません、うまく聞き取れませんでした。", wait=True)
+                return
+
+            print(f"[あなた]: {message}", flush=True)
+            prompt_contents: list = [message]
+            if os.path.exists(image_path):
+                with open(image_path, "rb") as f:
+                    prompt_contents.append(
+                        types.Part.from_bytes(
+                            data=f.read(), mime_type="image/jpeg"
+                        )
+                    )
+
+            response = self._gemini_client.models.generate_content(
+                model=GEMINI_MODEL,
+                contents=prompt_contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=(
+                        "あなたはDeskPALです。日本語で読み上げやすい1〜2文で答えてください。"
+                    )
+                ),
+            )
+            reply_text = (response.text or "").strip()
+            if reply_text:
+                print(f"[DeskPAL]: {reply_text}", flush=True)
+                self.speak(reply_text, wait=True)
+            else:
+                print("[Gemini] 文章が返りませんでした。", flush=True)
+
+    def _handle_touch_worker(self) -> None:
+        """タッチ検知時のバックグラウンド処理（映像配信を止めずに撮影・Gemini/AWS応答）"""
+        try:
+            time.sleep(0.2)
+
+            with self._frame_lock:
+                snap = None if self._latest_frame is None else self._latest_frame.copy()
+
+            if snap is not None:
+                cv2.imwrite(IMAGE_PATH, snap)
+                print(f"[Touch] 撮影完了: {IMAGE_PATH}", flush=True)
+            else:
+                print("[Touch Warning] 撮影用フレームがまだ取得できていません。", flush=True)
+
+            self.reset_presence_state()
+
+            if self.enable_gemini_on_touch:
+                self._run_voice_gemini_turn(IMAGE_PATH)
+
+            if self.enable_aws_on_touch and snap is not None:
+                audio_file = self.send_image_to_aws(IMAGE_PATH)
+                if audio_file and os.path.exists(audio_file):
+                    with self._speech_lock:
+                        self.play_audio_file(audio_file)
+
+        except requests.exceptions.RequestException as e:
+            print(f"[AWS Error] 通信に失敗しました: {e}", flush=True)
+        except Exception as e:
+            print(f"[Touch Error] 処理中に問題が発生しました: {e}", flush=True)
+        finally:
+            self.camera_last_active_time = time.time()
+            self._is_processing_touch = False
+            print("[Touch] タッチ処理完了。", flush=True)
+
+    def on_touch_pressed(self) -> None:
+        if self._stop_event.is_set():
+            return
+
+        was_inactive = not self.is_camera_active
+        self.is_camera_active = True
+        self.camera_last_active_time = time.time()
+
+        if was_inactive:
+            print("\n[Touch] タッチされました。カメラ映像を有効化します。", flush=True)
+        else:
+            print("\n[Touch] タッチされました。撮影を開始します...", flush=True)
+
+        if self._is_processing_touch:
+            return
+        self._is_processing_touch = True
+        threading.Thread(target=self._handle_touch_worker, daemon=True).start()
+
+    def _watch_touch_loop(self) -> None:
+        """DigitalInputDevice の値変化 (0 -> 1) を監視してタッチを検知する"""
+        prev_val = 0
+        last_trigger = 0.0
+        while not self._stop_event.is_set():
+            if self.sensor is not None:
+                try:
+                    curr_val = 1 if self.sensor.value else 0
+                    now = time.time()
+                    if prev_val == 0 and curr_val == 1 and (now - last_trigger) >= 0.3:
+                        last_trigger = now
+                        self.on_touch_pressed()
+                    prev_val = curr_val
+                except Exception as e:
+                    print(f"[Touch Warning] センサー読み取りエラー: {e}", flush=True)
+            time.sleep(0.02)
+
+    def _ai_detection_loop(self) -> None:
+        """映像配信とは別スレッドで顔検出・YOLOv8人物検出を非同期実行する"""
+        while not self._stop_event.is_set():
+            if not self.is_camera_active:
+                with self._boxes_lock:
+                    self._face_boxes = []
+                time.sleep(0.1)
+                continue
+
+            with self._frame_lock:
+                small_frame = (
+                    None
+                    if self._latest_small_frame is None
+                    else self._latest_small_frame.copy()
+                )
+
+            if small_frame is None:
+                time.sleep(0.02)
+                continue
+
+            now = time.time()
+
+            # 1. 顔認識
+            detected_faces: list[tuple[int, int, int, int]] = []
+            if not self.face_cascade.empty():
+                gray = cv2.cvtColor(small_frame, cv2.COLOR_BGR2GRAY)
+                faces = self.face_cascade.detectMultiScale(
+                    gray,
+                    scaleFactor=1.15,
+                    minNeighbors=5,
+                    minSize=(40, 40),
+                )
+                detected_faces = [(int(x), int(y), int(w), int(h)) for (x, y, w, h) in faces]
+
+            with self._boxes_lock:
+                self._face_boxes = detected_faces
+
+            # 2. YOLOv8 人物検出（imgsz=320 で高速推論）
+            results = self.model(small_frame, classes=[0], imgsz=320, verbose=False)
+            person_count = len(results[0].boxes)
+
+            if len(detected_faces) > 0 or person_count > 0:
+                self.last_seen_time = now
+                self.camera_last_active_time = now
+                if self.detect_start_time is None:
+                    self.detect_start_time = now
+
+                elapsed = now - self.detect_start_time
+                if elapsed >= self.required_seconds and not self.is_greeted:
+                    self.is_greeted = True
+                    self.speak(
+                        self.greet_prompt, wait=False, on_done=self._on_greet_finished
+                    )
+
+                if (
+                    self.is_greeted
+                    and not self.is_asked_help
+                    and self.greeted_spoken_at is not None
+                    and (now - self.greeted_spoken_at) >= self.help_delay_seconds
+                ):
+                    self.ask_if_can_help()
+            else:
+                if (
+                    self.last_seen_time is not None
+                    and (now - self.last_seen_time) >= self.reset_seconds
+                ):
+                    self.reset_presence_state()
+
+                if (
+                    not self._is_processing_touch
+                    and self.camera_last_active_time is not None
+                    and (now - self.camera_last_active_time) >= self.camera_auto_off_seconds
+                ):
+                    print("[Vision] 一定時間検出がないため、カメラを待機状態に戻します。", flush=True)
+                    self.is_camera_active = False
+                    self.reset_presence_state()
+                    with self._boxes_lock:
+                        self._face_boxes = []
+                    if self.stream_output is not None:
+                        self.stream_output.write(self._standby_jpeg)
+
+    def _stream_frame(self, frame: np.ndarray) -> None:
+        """AI推論を待たずに最新フレームへ枠を重ねて即座に配信する"""
+        if frame.ndim == 3 and frame.shape[2] == 4:
+            frame = cv2.cvtColor(frame, cv2.COLOR_BGRA2BGR)
+
+        if not self.is_camera_active:
+            with self._frame_lock:
+                self._latest_frame = frame
+            if self.stream_output is not None:
+                self.stream_output.write(self._standby_jpeg)
+            time.sleep(0.05)
+            return
+
+        display_frame = cv2.resize(frame, (640, 360), interpolation=cv2.INTER_LINEAR)
+
+        with self._frame_lock:
+            self._latest_frame = frame
+            self._latest_small_frame = display_frame.copy()
+
+        with self._boxes_lock:
+            boxes = list(self._face_boxes)
+
+        for (x, y, w, h) in boxes:
+            cv2.rectangle(display_frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
+            cv2.putText(
+                display_frame,
+                "Face",
+                (x, max(y - 8, 15)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 0),
+                2,
+                cv2.LINE_AA,
+            )
+
+        if self.stream_output is not None:
+            ok, jpeg_buf = cv2.imencode(
+                ".jpg", display_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 75]
+            )
+            if ok:
+                self.stream_output.write(jpeg_buf.tobytes())
+
+    def run(self) -> None:
+        self.init_camera_and_stream()
+        self.sensor = DigitalInputDevice(TOUCH_PIN)
+        threading.Thread(target=self._watch_touch_loop, daemon=True).start()
+        threading.Thread(target=self._ai_detection_loop, daemon=True).start()
+
+        print("========================================", flush=True)
+        print("deskPal 稼働中：タッチセンサー待機中", flush=True)
+        print("（終了する場合は Ctrl+C を押してください）", flush=True)
+        print("========================================", flush=True)
+
+        try:
+            while not self._stop_event.is_set():
+                frame = None
+                if self.picam2 is not None:
+                    with self._camera_lock:
+                        if self.picam2 is not None and not self._stop_event.is_set():
+                            frame = self.picam2.capture_array("main")
+                if frame is not None:
+                    self._stream_frame(frame)
+
+        except KeyboardInterrupt:
+            print("\n[System] Ctrl+C を検知しました。終了処理へ進みます。", flush=True)
+        finally:
+            self._stop_event.set()
+            if self.sensor is not None:
+                self.sensor.close()
+            if self.httpd is not None:
+                self.httpd.shutdown()
+            if self.picam2 is not None:
+                with self._camera_lock:
+                    try:
+                        self.picam2.stop()
+                    except Exception:
+                        pass
+            self.speak("さようなら", wait=True)
+            print("[System] 正常終了しました。", flush=True)
+
+
+if __name__ == "__main__":
+    model_candidates = [
+        VOICE_DIR / "yolov8n.pt",
+        BASE_DIR / "yolov8n.pt",
+        BASE_DIR / "AI" / "yolov8n.pt",
+    ]
+    resolved_model = next((str(p) for p in model_candidates if p.is_file()), "yolov8n.pt")
+
+    controller = DeskPalController(
+        model_path=resolved_model,
+        required_seconds=3.0,
+        reset_seconds=3.0,
+        help_delay_seconds=1.5,
+        camera_auto_off_seconds=15.0,
+        greet_prompt="おはよう",
+        help_prompt="手伝うことはありますか？",
+        audio_mode="voicevox",
+        enable_aws_on_touch=False,
+        enable_gemini_on_touch=True,
+        record_seconds=5,
+    )
+    controller.run()
