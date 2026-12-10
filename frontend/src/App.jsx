@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import Dashboard from './pages/01-Dashboard.jsx'
 import Voice from './pages/02-Voice.jsx'
+import Skill from './pages/03-Skill.jsx'
 import Sidebar from './components/Sidebar.jsx'
 
 function App() {
+
   // 現在表示している画面
   const [currentPage, setCurrentPage] = useState('dashboard')
 
-  // 実装済み
+  // 01 ダッシュボード
   if (currentPage === 'dashboard') {
     return (
       <Dashboard
@@ -17,6 +19,7 @@ function App() {
     )
   }
 
+  // 02 ボイス設定
   if (currentPage === 'voice') {
     return (
       <Voice
@@ -26,7 +29,17 @@ function App() {
     )
   }
 
-  // 未実装
+  // 03 連携ツール・Skill管理
+  if (currentPage === 'skill') {
+    return (
+      <Skill
+        currentPage={currentPage}
+        setCurrentPage={setCurrentPage}
+      />
+    )
+  }
+
+  // 未実装の画面
   return (
     <div
       style={{
