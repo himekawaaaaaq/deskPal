@@ -2,6 +2,10 @@ import { useState } from 'react'
 import Sidebar from '../components/Sidebar.jsx'
 import './03-Skill.css'
 
+// 入力文字数の上限
+const NAME_MAX = 30
+const DESC_MAX = 100
+
 // 連携ツールの初期データ
 const initialTools = [
   { id: 1, name: 'GitHub', logo: 'github', icon: 'GH', color: '#424958', desc: 'リポジトリの確認・Issueの管理', connected: true },
@@ -81,7 +85,7 @@ function Skill({ currentPage, setCurrentPage }) {
 
   // Skillの追加・編集
   function saveSkill() {
-    if (!name.trim()) return
+    if (!name.trim() || name.length > NAME_MAX || desc.length > DESC_MAX) return
 
     if (modal === 'editSkill') {
       setSkills(skills.map(s =>
@@ -107,7 +111,7 @@ function Skill({ currentPage, setCurrentPage }) {
 
   // 連携ツールの追加
   function addTool() {
-    if (!name.trim()) return
+    if (!name.trim() || name.length > NAME_MAX || desc.length > DESC_MAX) return
 
     setTools([
       ...tools,
@@ -200,8 +204,8 @@ function Skill({ currentPage, setCurrentPage }) {
                   </div>
 
                   <div className="skill-row-info">
-                    <h3>{t.name}</h3>
-                    <p>{t.desc}</p>
+                    <h3 title={t.name}>{t.name}</h3>
+                    <p title={t.desc}>{t.desc}</p>
                   </div>
 
                   <span className={
@@ -271,8 +275,8 @@ function Skill({ currentPage, setCurrentPage }) {
                   </div>
 
                   <div className="skill-row-info">
-                    <h3>{s.name}</h3>
-                    <p>{s.desc}</p>
+                    <h3 title={s.name}>{s.name}</h3>
+                    <p title={s.desc}>{s.desc}</p>
                   </div>
 
                   {/* 有効・無効スイッチ */}
@@ -370,19 +374,23 @@ function Skill({ currentPage, setCurrentPage }) {
 
                 <input
                   id="skill-name"
+                  maxLength={NAME_MAX}
                   value={name}
                   onChange={e => setName(e.target.value)}
                   placeholder="名前を入力"
                 />
+                <div className="skill-char-count">{name.length} / {NAME_MAX}文字</div>
 
                 <label htmlFor="skill-desc">説明</label>
 
                 <textarea
                   id="skill-desc"
+                  maxLength={DESC_MAX}
                   value={desc}
                   onChange={e => setDesc(e.target.value)}
                   placeholder="説明を入力"
                 />
+                <div className="skill-char-count">{desc.length} / {DESC_MAX}文字</div>
 
                 <div className="skill-modal-actions">
 
@@ -395,7 +403,7 @@ function Skill({ currentPage, setCurrentPage }) {
 
                   <button
                     className="skill-add-button"
-                    disabled={!name.trim()}
+                    disabled={!name.trim() || name.length > NAME_MAX || desc.length > DESC_MAX}
                     onClick={
                       modal === 'addTool' ? addTool : saveSkill
                     }
