@@ -631,17 +631,17 @@
   .dashboard-rhythm-message { display: flex; padding: 12px; }
 }
 
-/* 日付・時刻を右上に横並びで表示 */
+/* 月日を左上に表示 */
 .dashboard-date-row {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: center;
   gap: 16px;
   margin-bottom: 12px;
   min-height: 36px;
   white-space: nowrap;
 }
-.dashboard-date-row span { color: #c6ccda; font-size: 13px; }
+.dashboard-date-row span { color: #f5f6fa; font-size: 22px; font-weight: 700; }
 .dashboard-date-row strong { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 /* 最終サイズ調整 */
 .dashboard-section-header h2 {

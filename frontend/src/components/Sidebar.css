@@ -15,7 +15,7 @@
 }
 
 /* 各画面の既存の横並びレイアウトを縦並びに変更 */
-:has(> .sidebar):not(.sidebar-status) {
+:where(:has(> .sidebar):not(.sidebar-status)) {
   flex-direction: column;
   height: auto;
   min-height: 100vh;
@@ -23,11 +23,11 @@
 }
 
 /* ナビゲーションの下にメイン画面を配置 */
-.sidebar ~ main {
+:where(.sidebar ~ main) {
   width: 100%;
   min-width: 0;
   height: auto;
-  min-height: calc(100vh - 72px);
+  min-height: 0;
   overflow: visible;
 }
 
@@ -118,3 +118,32 @@
 }
 .sidebar .sidebar-online-dot { display: inline-block; flex: 0 0 7px; }
 .sidebar > .sidebar-status > .sidebar-menu-item { flex: 0 0 36px; opacity: 1; }
+
+/* タブの視認性と共通時計 */
+.sidebar { box-sizing: border-box; }
+.sidebar-menu { gap: 8px; }
+.sidebar-menu .sidebar-menu-item {
+  font-size: 15px;
+  padding: 8px 12px;
+  border: 1px solid #354054;
+  background: #202a3b;
+}
+.sidebar-menu .sidebar-menu-item.active {
+  background: #d57e9f;
+  border-color: #efb3ca;
+  color: #172031;
+}
+.sidebar-menu .sidebar-menu-item.active .sidebar-menu-icon { color: #172031; }
+.sidebar-menu .sidebar-menu-icon { font-size: 21px; }
+.sidebar-clock {
+  font-size: 22px;
+  font-weight: 700;
+  color: #f5f6fa;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 1350px) {
+  .sidebar-menu .sidebar-menu-item { font-size: 13px; padding: 8px; }
+  .sidebar-menu { gap: 5px; }
+  .sidebar-clock { font-size: 18px; }
+}

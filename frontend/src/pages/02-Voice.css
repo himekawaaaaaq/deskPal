@@ -28,25 +28,11 @@
   gap: 24px;
 }
 
-.voice-header-label {
-  margin: 0 0 5px;
-  color: #d792ff;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
-}
-
 .voice-header h1 {
   margin: 0;
   font-size: 31px;
   line-height: 1.2;
   font-weight: 800;
-}
-
-.voice-header-description {
-  margin: 7px 0 0;
-  color: #9ca5ba;
-  font-size: 15px;
 }
 
 .voice-engine-status {
@@ -601,3 +587,7 @@
     overflow-y: auto;
   }
 }
+
+/* ページタイトルの説明文削除に伴う余白調整 */
+.voice-header { height: auto; min-height: 44px; align-items: center; margin-bottom: 12px; }
+.voice-engine-status { margin-top: 0; }
